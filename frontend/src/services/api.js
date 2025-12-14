@@ -70,6 +70,19 @@ export const customerAPI = {
   create: (data) => api.post('/customers', data),
   update: (id, data) => api.put(`/customers/${id}`, data),
   delete: (id) => api.delete(`/customers/${id}`),
+  // Public customer endpoints (no auth required)
+  register: (data) => fetch(`${API_BASE_URL}/customers/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(data)
+  }),
+  login: (data) => fetch(`${API_BASE_URL}/customers/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(data)
+  }),
 }
 
 // Order APIs
@@ -77,7 +90,20 @@ export const orderAPI = {
   getAll: (params) => api.get('/orders', { params }),
   getById: (id) => api.get(`/orders/${id}`),
   create: (data) => api.post('/orders', data),
+  createCustomerOrder: (data) => fetch(`${API_BASE_URL}/orders/customer`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(data)
+  }),
+  getCustomerOrders: (phone) => fetch(`${API_BASE_URL}/orders/customer?phone=${phone}`, {
+    method: 'GET',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include'
+  }),
   update: (id, data) => api.put(`/orders/${id}`, data),
+  approve: (id) => api.post(`/orders/${id}/approve`),
+  reject: (id, reason) => api.post(`/orders/${id}/reject`, { reason }),
   cancel: (id) => api.post(`/orders/${id}/cancel`),
   getStats: (params) => api.get('/orders/stats', { params }),
 }

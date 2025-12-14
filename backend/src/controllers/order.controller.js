@@ -54,8 +54,13 @@ const createOrder = asynchandler(async (req, res) => {
 
     const total = subtotal - discount + tax;
 
+    // Generate order number
+    const count = await Order.countDocuments();
+    const orderNumber = `ORD-${Date.now()}-${String(count + 1).padStart(4, '0')}`;
+
     // Create order
     const order = await Order.create({
+        orderNumber,
         customer,
         items: processedItems,
         subtotal,
@@ -188,6 +193,77 @@ const updateOrder = asynchandler(async (req, res) => {
     );
 });
 
+// Approve order (change status from pending to confirmed)
+const approveOrder = asynchandler(async (req, res) => {
+    const { id } = req.params;
+
+    const order = await Order.findById(id);
+    if (!order) {
+        throw new ApiError(404, "Order not found");
+    }
+
+    if (order.orderStatus !== 'pending') {
+        throw new ApiError(400, `Cannot approve order with status: ${order.orderStatus}`);
+    }
+
+    order.orderStatus = 'confirmed';
+    await order.save();
+
+    const populatedOrder = await Order.findById(id)
+        .populate('customer', 'name phone email')
+        .populate('items.product', 'name unit');
+
+    res.status(200).json(
+        new ApiResponse(200, populatedOrder, "Order approved successfully")
+    );
+});
+
+// Reject order (change status to cancelled)
+const rejectOrder = asynchandler(async (req, res) => {
+    const { id } = req.params;
+    const { reason } = req.body;
+
+    const order = await Order.findById(id);
+    if (!order) {
+        throw new ApiError(404, "Order not found");
+    }
+
+    if (order.orderStatus === 'completed') {
+        throw new ApiError(400, "Cannot reject a completed order");
+    }
+
+    // Restore inventory if order was confirmed or preparing
+    if (order.orderStatus === 'confirmed' || order.orderStatus === 'preparing') {
+        for (const item of order.items) {
+            const inventory = await Inventory.findOne({ product: item.product });
+            if (inventory) {
+                inventory.quantity += item.quantity;
+                await inventory.save();
+            }
+
+            const product = await Product.findById(item.product);
+            if (product) {
+                product.stock += item.quantity;
+                await product.save();
+            }
+        }
+    }
+
+    order.orderStatus = 'cancelled';
+    if (reason) {
+        order.notes = (order.notes || '') + ` [Rejected: ${reason}]`;
+    }
+    await order.save();
+
+    const populatedOrder = await Order.findById(id)
+        .populate('customer', 'name phone email')
+        .populate('items.product', 'name unit');
+
+    res.status(200).json(
+        new ApiResponse(200, populatedOrder, "Order rejected successfully")
+    );
+});
+
 const cancelOrder = asynchandler(async (req, res) => {
     const { id } = req.params;
 
@@ -227,6 +303,31 @@ const cancelOrder = asynchandler(async (req, res) => {
     );
 });
 
+// Get customer orders by phone (no auth required)
+const getCustomerOrders = asynchandler(async (req, res) => {
+    const { phone } = req.query;
+
+    if (!phone) {
+        throw new ApiError(400, "Phone number is required");
+    }
+
+    // Find customer by phone
+    const customer = await Customer.findOne({ phone });
+    if (!customer) {
+        return res.status(200).json(
+            new ApiResponse(200, { orders: [] }, "No orders found for this customer")
+        );
+    }
+
+    const orders = await Order.find({ customer: customer._id })
+        .populate('customer', 'name phone email')
+        .sort({ createdAt: -1 });
+
+    res.status(200).json(
+        new ApiResponse(200, { orders }, "Customer orders fetched successfully")
+    );
+});
+
 const getOrderStats = asynchandler(async (req, res) => {
     const { startDate, endDate } = req.query;
     const filter = {};
@@ -259,5 +360,111 @@ const getOrderStats = asynchandler(async (req, res) => {
     );
 });
 
-export { createOrder, getAllOrders, getOrderById, updateOrder, cancelOrder, getOrderStats };
+// Customer order creation (no auth required, creates customer if needed)
+const createCustomerOrder = asynchandler(async (req, res) => {
+    const { customerName, customerPhone, customerEmail, items, discount = 0, tax = 0, paymentMethod, notes } = req.body;
+
+    if (!customerName || !customerPhone || !items || items.length === 0) {
+        throw new ApiError(400, "Customer name, phone, and items are required");
+    }
+
+    // Find or create customer
+    let customer = await Customer.findOne({ phone: customerPhone });
+    
+    if (!customer) {
+        // Create new customer
+        customer = await Customer.create({
+            name: customerName,
+            phone: customerPhone,
+            email: customerEmail || ""
+        });
+    }
+
+    // Process items and calculate totals
+    let subtotal = 0;
+    const processedItems = [];
+
+    for (const item of items) {
+        const product = await Product.findById(item.product);
+        if (!product) {
+            throw new ApiError(404, `Product with ID ${item.product} not found`);
+        }
+
+        if (!product.isActive) {
+            throw new ApiError(400, `Product ${product.name} is not active`);
+        }
+
+        // Check inventory
+        const inventory = await Inventory.findOne({ product: item.product });
+        if (!inventory || inventory.availableQuantity < item.quantity) {
+            throw new ApiError(400, `Insufficient stock for ${product.name}`);
+        }
+
+        const itemSubtotal = item.quantity * product.price;
+        subtotal += itemSubtotal;
+
+        processedItems.push({
+            product: item.product,
+            productName: product.name,
+            quantity: item.quantity,
+            unit: product.unit,
+            price: product.price,
+            subtotal: itemSubtotal
+        });
+    }
+
+    const total = subtotal - discount + tax;
+
+    // Generate order number
+    const count = await Order.countDocuments();
+    const orderNumber = `ORD-${Date.now()}-${String(count + 1).padStart(4, '0')}`;
+
+    // Create order
+    const order = await Order.create({
+        orderNumber,
+        customer: customer._id,
+        items: processedItems,
+        subtotal,
+        discount,
+        tax,
+        total,
+        paymentMethod: paymentMethod || 'cash',
+        paymentStatus: 'pending',
+        orderStatus: 'pending',
+        notes: notes || ""
+    });
+
+    // Update inventory
+    for (const item of processedItems) {
+        const inventory = await Inventory.findOne({ product: item.product });
+        if (inventory) {
+            inventory.quantity -= item.quantity;
+            inventory.reservedQuantity = Math.max(0, inventory.reservedQuantity - item.quantity);
+            inventory.lastSold = new Date();
+            await inventory.save();
+        }
+
+        // Update product stock
+        const product = await Product.findById(item.product);
+        if (product) {
+            product.stock -= item.quantity;
+            await product.save();
+        }
+    }
+
+    // Update customer stats
+    customer.totalOrders += 1;
+    customer.totalSpent += total;
+    await customer.save();
+
+    const populatedOrder = await Order.findById(order._id)
+        .populate('customer', 'name phone email')
+        .populate('items.product', 'name unit');
+
+    res.status(201).json(
+        new ApiResponse(201, populatedOrder, "Order created successfully")
+    );
+});
+
+export { createOrder, createCustomerOrder, getAllOrders, getOrderById, getCustomerOrders, updateOrder, approveOrder, rejectOrder, cancelOrder, getOrderStats };
 

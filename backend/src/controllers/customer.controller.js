@@ -120,5 +120,122 @@ const deleteCustomer = asynchandler(async (req, res) => {
     );
 });
 
-export { createCustomer, getAllCustomers, getCustomerById, updateCustomer, deleteCustomer };
+// Public registration endpoint (no auth required)
+const registerCustomer = asynchandler(async (req, res) => {
+    const { name, email, phone, address } = req.body;
+
+    if (!name || !phone) {
+        throw new ApiError(400, "Name and phone are required");
+    }
+
+    // Trim and validate phone
+    const trimmedPhone = phone.trim();
+    if (!trimmedPhone) {
+        throw new ApiError(400, "Phone number cannot be empty");
+    }
+
+    // Check if customer with same phone exists (database-level check)
+    const existingCustomer = await Customer.findOne({ phone: trimmedPhone });
+    if (existingCustomer) {
+        throw new ApiError(400, "Customer with this phone number already exists. Please login instead.");
+    }
+
+    // Build customer data object
+    const customerData = {
+        name: name.trim(),
+        phone: trimmedPhone,
+        address: address || {},
+        isActive: true
+    };
+
+    // Only add email if provided and not empty
+    if (email && email.trim()) {
+        customerData.email = email.trim().toLowerCase();
+    }
+
+    // Create customer in database
+    let customer;
+    try {
+        customer = await Customer.create(customerData);
+    } catch (error) {
+        // Handle duplicate key error (in case of race condition)
+        if (error.code === 11000) {
+            throw new ApiError(400, "Customer with this phone number already exists. Please login instead.");
+        }
+        // Handle validation errors
+        if (error.name === 'ValidationError') {
+            const messages = Object.values(error.errors).map(err => err.message).join(', ');
+            throw new ApiError(400, `Validation error: ${messages}`);
+        }
+        throw error;
+    }
+
+    // Return customer data (without sensitive info if any)
+    const responseData = {
+        _id: customer._id,
+        name: customer.name,
+        email: customer.email,
+        phone: customer.phone,
+        address: customer.address,
+        totalOrders: customer.totalOrders,
+        totalSpent: customer.totalSpent,
+        isActive: customer.isActive,
+        createdAt: customer.createdAt
+    };
+
+    res.status(201).json(
+        new ApiResponse(201, responseData, "Customer registered successfully")
+    );
+});
+
+// Public login endpoint (no auth required) - phone-based login
+const loginCustomer = asynchandler(async (req, res) => {
+    const { phone, name } = req.body;
+
+    if (!phone) {
+        throw new ApiError(400, "Phone number is required");
+    }
+
+    // Find customer by phone
+    const customer = await Customer.findOne({ phone });
+    if (!customer) {
+        throw new ApiError(404, "Customer not found. Please register first.");
+    }
+
+    // Optional: verify name matches (if provided)
+    if (name && customer.name.toLowerCase() !== name.toLowerCase()) {
+        throw new ApiError(401, "Name does not match. Please check your details.");
+    }
+
+    if (!customer.isActive) {
+        throw new ApiError(403, "Your account is inactive. Please contact support.");
+    }
+
+    // Return customer data
+    const customerData = {
+        _id: customer._id,
+        name: customer.name,
+        email: customer.email,
+        phone: customer.phone,
+        address: customer.address,
+        totalOrders: customer.totalOrders,
+        totalSpent: customer.totalSpent,
+        isActive: customer.isActive,
+        createdAt: customer.createdAt
+    };
+
+    res.status(200).json(
+        new ApiResponse(200, customerData, "Customer logged in successfully")
+    );
+});
+
+export { 
+    createCustomer, 
+    getAllCustomers, 
+    getCustomerById, 
+    updateCustomer, 
+    deleteCustomer,
+    registerCustomer,
+    loginCustomer
+};
 
