@@ -5,7 +5,6 @@ import PrivateRoute from './components/PrivateRoute'
 import Home from './pages/Home'
 import AdminLogin from './pages/AdminLogin'
 import CustomerLogin from './pages/CustomerLogin'
-import CustomerDashboard from './pages/CustomerDashboard'
 import Dashboard from './pages/Dashboard'
 import Categories from './pages/Categories'
 import Products from './pages/Products'
@@ -23,7 +22,6 @@ function App() {
           <Route path="/" element={<Home />} />
           <Route path="/admin/login" element={<AdminLogin />} />
           <Route path="/customer/login" element={<CustomerLogin />} />
-          <Route path="/customer/dashboard" element={<CustomerDashboard />} />
           <Route
             path="/admin"
             element={

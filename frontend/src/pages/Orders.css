@@ -43,9 +43,7 @@
 }
 
 .btn-view,
-.btn-cancel,
-.btn-approve,
-.btn-reject {
+.btn-cancel {
   background: none;
   border: none;
   font-size: 1.2rem;
@@ -53,19 +51,10 @@
   padding: 5px;
   border-radius: 4px;
   transition: var(--transition);
-  margin: 0 2px;
 }
 
 .btn-view:hover {
   background: rgba(78, 205, 196, 0.1);
-}
-
-.btn-approve:hover {
-  background: rgba(39, 174, 96, 0.1);
-}
-
-.btn-reject:hover {
-  background: rgba(231, 76, 60, 0.1);
 }
 
 .btn-cancel:hover {

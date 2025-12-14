@@ -6,10 +6,7 @@
   "main": "index.js",
   "scripts": {
     "dev": "nodemon src/index.js",
-    "start": "node src/index.js",
-    "test": "NODE_ENV=test jest --coverage",
-    "test:watch": "NODE_ENV=test jest --watch",
-    "test:verbose": "NODE_ENV=test jest --verbose"
+    "start": "node src/index.js"
   },
   "keywords": [],
   "author": "",
@@ -27,9 +24,6 @@
     "siwe": "^3.0.0"
   },
   "devDependencies": {
-    "nodemon": "^3.1.10",
-    "jest": "^29.7.0",
-    "supertest": "^6.3.3",
-    "@jest/globals": "^29.7.0"
+    "nodemon": "^3.1.10"
   }
 }

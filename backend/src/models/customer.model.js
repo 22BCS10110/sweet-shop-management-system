@@ -10,15 +10,7 @@ const customerSchema = new mongoose.Schema({
         type: String,
         trim: true,
         lowercase: true,
-        default: undefined,
-        validate: {
-            validator: function(v) {
-                // Only validate if email is provided (not empty)
-                if (!v || v.trim() === '') return true;
-                return /^\S+@\S+\.\S+$/.test(v);
-            },
-            message: 'Please enter a valid email'
-        }
+        match: [/^\S+@\S+\.\S+$/, 'Please enter a valid email']
     },
     phone: {
         type: String,
@@ -49,10 +41,8 @@ const customerSchema = new mongoose.Schema({
 });
 
 // Index for faster queries
-// Unique index on phone to prevent duplicate registrations
-customerSchema.index({ phone: 1 }, { unique: true });
-// Sparse index on email (only indexes documents that have email field)
-customerSchema.index({ email: 1 }, { sparse: true });
+customerSchema.index({ phone: 1 });
+customerSchema.index({ email: 1 });
 
 export const Customer = mongoose.model('Customer', customerSchema);
 

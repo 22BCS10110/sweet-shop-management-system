@@ -7,7 +7,6 @@ const Orders = () => {
   const [customers, setCustomers] = useState([])
   const [products, setProducts] = useState([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
   const [showModal, setShowModal] = useState(false)
   const [viewingOrder, setViewingOrder] = useState(null)
   const [formData, setFormData] = useState({
@@ -28,37 +27,11 @@ const Orders = () => {
   const fetchOrders = async () => {
     try {
       setLoading(true)
-      setError('')
-      // Increase limit to get all orders, or use pagination
-      const response = await orderAPI.getAll({ limit: 1000 })
-      console.log('Orders API Response:', response.data)
-      
-      // Handle different response structures
-      if (response.data && response.data.data) {
-        if (response.data.data.orders) {
-          setOrders(response.data.data.orders || [])
-        } else if (Array.isArray(response.data.data)) {
-          // If data is directly an array
-          setOrders(response.data.data)
-        } else {
-          setOrders([])
-        }
-      } else if (Array.isArray(response.data)) {
-        setOrders(response.data)
-      } else {
-        setOrders([])
-      }
+      const response = await orderAPI.getAll()
+      setOrders(response.data.data.orders || [])
     } catch (error) {
       console.error('Error fetching orders:', error)
-      console.error('Error response:', error.response)
-      const errorMessage = error.response?.data?.message || error.message || 'Failed to fetch orders'
-      setError(errorMessage)
-      
-      if (error.response?.status === 401) {
-        alert('Authentication required. Please login again.')
-        window.location.href = '/admin/login'
-      }
-      setOrders([])
+      alert('Failed to fetch orders')
     } finally {
       setLoading(false)
     }
@@ -114,29 +87,6 @@ const Orders = () => {
     setFormData({ ...formData, items: newItems })
   }
 
-  const handleApproveOrder = async (id) => {
-    if (window.confirm('Are you sure you want to approve this order?')) {
-      try {
-        await orderAPI.approve(id)
-        fetchOrders()
-      } catch (error) {
-        alert(error.response?.data?.message || 'Failed to approve order')
-      }
-    }
-  }
-
-  const handleRejectOrder = async (id) => {
-    const reason = window.prompt('Enter rejection reason (optional):')
-    if (reason !== null) {
-      try {
-        await orderAPI.reject(id, reason)
-        fetchOrders()
-      } catch (error) {
-        alert(error.response?.data?.message || 'Failed to reject order')
-      }
-    }
-  }
-
   const handleCancelOrder = async (id) => {
     if (window.confirm('Are you sure you want to cancel this order?')) {
       try {
@@ -175,29 +125,11 @@ const Orders = () => {
     <div className="orders-page">
       <div className="page-header">
         <h1>Orders</h1>
-        <div style={{ display: 'flex', gap: '10px' }}>
-          <button className="btn-secondary" onClick={fetchOrders} style={{ padding: '10px 20px' }}>
-            🔄 Refresh
-          </button>
-          <button className="btn-primary" onClick={() => setShowModal(true)}>
-            + Create Order
-          </button>
-        </div>
+        <button className="btn-primary" onClick={() => setShowModal(true)}>
+          + Create Order
+        </button>
       </div>
 
-      {error && (
-        <div className="error-banner" style={{ 
-          background: '#fee', 
-          color: '#c33', 
-          padding: '15px', 
-          borderRadius: '8px', 
-          marginBottom: '20px',
-          border: '1px solid #c33'
-        }}>
-          <strong>Error:</strong> {error}
-        </div>
-      )}
-      
       {loading ? (
         <div className="loading">Loading orders...</div>
       ) : (
@@ -216,55 +148,40 @@ const Orders = () => {
               </tr>
             </thead>
             <tbody>
-              {orders && orders.length > 0 ? (
-                orders.map((order) => (
-                  <tr key={order._id}>
-                    <td>{order.orderNumber || 'N/A'}</td>
-                    <td>{order.customer?.name || order.customer || 'N/A'}</td>
-                    <td>{order.items?.length || 0} items</td>
-                    <td>₹{order.total || 0}</td>
-                    <td>
-                      <span className="status-badge" style={{ background: getStatusColor(order.orderStatus || 'pending') }}>
-                        {order.orderStatus || 'pending'}
-                      </span>
-                    </td>
-                    <td>{order.paymentStatus || 'pending'}</td>
-                    <td>{order.createdAt ? new Date(order.createdAt).toLocaleDateString() : 'N/A'}</td>
+              {orders.map((order) => (
+                <tr key={order._id}>
+                  <td>{order.orderNumber}</td>
+                  <td>{order.customer?.name || 'N/A'}</td>
+                  <td>{order.items?.length || 0} items</td>
+                  <td>₹{order.total}</td>
+                  <td>
+                    <span className="status-badge" style={{ background: getStatusColor(order.orderStatus) }}>
+                      {order.orderStatus}
+                    </span>
+                  </td>
+                  <td>{order.paymentStatus}</td>
+                  <td>{new Date(order.createdAt).toLocaleDateString()}</td>
                   <td>
                     <div className="table-actions">
-                      <button className="btn-view" onClick={() => setViewingOrder(order)} title="View Details">
+                      <button className="btn-view" onClick={() => setViewingOrder(order)}>
                         👁️
                       </button>
-                      {order.orderStatus === 'pending' && (
-                        <>
-                          <button className="btn-approve" onClick={() => handleApproveOrder(order._id)} title="Approve Order">
-                            ✅
-                          </button>
-                          <button className="btn-reject" onClick={() => handleRejectOrder(order._id)} title="Reject Order">
-                            ❌
-                          </button>
-                        </>
-                      )}
-                      {(order.orderStatus === 'confirmed' || order.orderStatus === 'preparing' || order.orderStatus === 'ready') && (
-                        <button className="btn-cancel" onClick={() => handleCancelOrder(order._id)} title="Cancel Order">
-                          🚫
+                      {order.orderStatus !== 'cancelled' && order.orderStatus !== 'completed' && (
+                        <button className="btn-cancel" onClick={() => handleCancelOrder(order._id)}>
+                          ❌
                         </button>
                       )}
                     </div>
                   </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan="8" style={{ textAlign: 'center', padding: '40px' }}>
-                    <div className="empty-state">
-                      <p>No orders found. Create your first order!</p>
-                    </div>
-                  </td>
                 </tr>
-              )}
+              ))}
             </tbody>
           </table>
+          {orders.length === 0 && (
+            <div className="empty-state">
+              <p>No orders found. Create your first order!</p>
+            </div>
+          )}
         </div>
       )}
 
