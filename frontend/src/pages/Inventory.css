@@ -1,0 +1,128 @@
+.inventory-page {
+  padding: 20px;
+}
+
+.inventory-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+  gap: 20px;
+}
+
+.inventory-card {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border-radius: var(--border-radius);
+  padding: 20px;
+  box-shadow: var(--box-shadow);
+  transition: var(--transition);
+  border-left: 4px solid;
+}
+
+.inventory-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 5px 20px rgba(0, 0, 0, 0.15);
+}
+
+.inventory-card.in-stock {
+  border-left-color: #27ae60;
+}
+
+.inventory-card.low-stock {
+  border-left-color: #f39c12;
+}
+
+.inventory-card.out-of-stock {
+  border-left-color: #e74c3c;
+}
+
+.inventory-card.overstocked {
+  border-left-color: #3498db;
+}
+
+.inventory-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.inventory-header h3 {
+  font-size: 1.3rem;
+  color: var(--dark-color);
+}
+
+.stock-status-badge {
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: white;
+}
+
+.inventory-details {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 15px;
+  margin-bottom: 20px;
+}
+
+.inventory-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.inventory-stat .stat-label {
+  font-size: 0.85rem;
+  color: #666;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.inventory-stat .stat-value {
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--dark-color);
+}
+
+.inventory-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 15px;
+  border-top: 1px solid #e0e0e0;
+}
+
+.btn-restock {
+  padding: 10px 20px;
+  background: var(--secondary-color);
+  color: white;
+  border: none;
+  border-radius: var(--border-radius);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.btn-restock:hover {
+  background: #26a69a;
+  transform: translateY(-2px);
+  box-shadow: 0 3px 10px rgba(78, 205, 196, 0.3);
+}
+
+.last-restocked {
+  font-size: 0.8rem;
+  color: #666;
+}
+
+@media (max-width: 768px) {
+  .inventory-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .inventory-details {
+    grid-template-columns: 1fr;
+  }
+}
+
